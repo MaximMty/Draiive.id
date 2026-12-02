@@ -11,6 +11,7 @@ export type MotorcycleCategory =
 export type BookingStatus =
   | "pending" | "approved" | "rejected" | "confirmed" | "active" | "completed" | "cancelled" | "expired";
 export type BookingPaymentStatus = "unpaid" | "partial" | "paid" | "refunded";
+export type BookingSource = "online" | "offline_admin" | "offline_owner";
 export type StaffPermission =
   | "bookings" | "fleet_register" | "maintenance" | "complaints" | "inspections" | "payments";
 
@@ -86,8 +87,11 @@ export interface PublicMotorcycle {
 export interface Booking {
   id: string;
   booking_reference: string;
-  customer_id: string;
+  customer_id: string | null;
   motorcycle_id: string;
+  source?: BookingSource;
+  offline_customer_name?: string | null;
+  offline_customer_phone?: string | null;
   start_date: string;
   end_date: string;
   pickup_location: string;
@@ -243,11 +247,13 @@ export interface OwnerRental {
   booking_reference: string;
   motorcycle_id: string;
   owner_id: string;
+  source: BookingSource;
   customer_first_name: string;
   start_date: string;
   end_date: string;
   rental_days: number;
   status: BookingStatus;
+  payment_status?: BookingPaymentStatus;
   gross_revenue: number;
   est_commission: number;
   est_owner_amount: number;

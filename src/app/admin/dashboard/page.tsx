@@ -28,7 +28,7 @@ export default async function AdminDashboard() {
     count("payments", (q) => q.eq("status", "awaiting_review")),
     supabase.from("payments").select("amount, kind").eq("status", "paid").gte("paid_at", monthStart.toISOString()),
     supabase.from("bookings")
-      .select("id, booking_reference, status, start_date, end_date, total_price, created_at, motorcycles(brand, model), profiles!bookings_customer_id_fkey(full_name)")
+      .select("id, booking_reference, offline_customer_name, status, start_date, end_date, total_price, created_at, motorcycles(brand, model), profiles!bookings_customer_id_fkey(full_name)")
       .order("created_at", { ascending: false }).limit(6),
   ]);
 
@@ -61,7 +61,7 @@ export default async function AdminDashboard() {
               <Link key={b.id} href={`/admin/bookings/${b.id}`} className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-muted/50">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{b.motorcycles?.brand} {b.motorcycles?.model} <span className="font-normal text-muted-foreground">· {b.booking_reference}</span></p>
-                  <p className="truncate text-xs text-muted-foreground">{b.profiles?.full_name || "Customer"} · {formatDate(b.start_date)} → {formatDate(b.end_date)}</p>
+                  <p className="truncate text-xs text-muted-foreground">{b.profiles?.full_name || b.offline_customer_name || "Walk-in"} · {formatDate(b.start_date)} → {formatDate(b.end_date)}</p>
                 </div>
                 <StatusBadge status={b.status} />
               </Link>

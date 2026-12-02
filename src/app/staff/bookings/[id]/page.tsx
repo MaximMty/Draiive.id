@@ -61,7 +61,7 @@ export default async function StaffBookingDetailPage({ params }: { params: Promi
           <h2 className="mb-3 font-semibold">Rental details</h2>
           <dl className="space-y-2 text-sm">
             {[
-              ["Customer", `${bk.profiles?.full_name || "—"} (${bk.profiles?.phone ?? bk.profiles?.email})`],
+              ["Customer", `${bk.profiles?.full_name || bk.offline_customer_name || "Walk-in"} (${bk.profiles?.phone ?? bk.offline_customer_phone ?? bk.profiles?.email ?? "offline"})`],
               ["Pickup", `${formatDate(bk.start_date)} · ${bk.pickup_location}`],
               ["Return", `${formatDate(bk.end_date)} · ${bk.return_location}`],
               ["Total price", formatIDR(bk.total_price)],

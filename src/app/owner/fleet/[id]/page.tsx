@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ClipboardCheck, ExternalLink, MessageSquareWarning } from "lucide-react";
 import { BikeGallery } from "@/components/brand/bike-gallery";
+import { OfflineBookingDialog } from "@/components/booking/offline-booking-dialog";
+import { OwnerOfflineActions } from "@/components/booking/owner-offline-actions";
 import { MaintenanceTimeline } from "@/components/fleet/maintenance-timeline";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Card, EmptyState, PageHeader, StatCard } from "@/components/ui/card";
@@ -82,7 +84,25 @@ export default async function OwnerMotorcycleDetailPage({
       <PageHeader
         title={`${bike.brand} ${bike.model}`}
         description={`${bike.year} · ${bike.engine_capacity} cc · ${bike.plate_number}`}
-        actions={<StatusBadge status={bike.status} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={bike.status} />
+            {bike.is_active && (
+              <OfflineBookingDialog
+                mode="owner"
+                defaultBikeId={bike.id}
+                bikes={[{
+                  id: bike.id,
+                  label: `${bike.brand} ${bike.model} · ${bike.plate_number}`,
+                  daily_price: Number(bike.daily_price),
+                  weekly_price: bike.weekly_price ? Number(bike.weekly_price) : null,
+                  monthly_price: bike.monthly_price ? Number(bike.monthly_price) : null,
+                  deposit_amount: Number(bike.deposit_amount),
+                }]}
+              />
+            )}
+          </div>
+        }
       />
 
       <nav aria-label="Motorcycle sections" className="mb-6 flex gap-1.5 overflow-x-auto border-b border-border pb-3 scrollbar-none">
@@ -149,18 +169,31 @@ export default async function OwnerMotorcycleDetailPage({
                   <th className="px-4 py-3">Gross revenue</th>
                   <th className="px-4 py-3">Est. your share</th>
                   <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {rentals.map((r) => (
                   <tr key={r.id}>
-                    <td className="px-4 py-3 font-medium">{r.booking_reference}</td>
+                    <td className="px-4 py-3 font-medium">
+                      {r.booking_reference}
+                      {r.source && r.source !== "online" && (
+                        <div className="mt-1">
+                          <Badge tone={r.source === "offline_owner" ? "violet" : "brand"}>
+                            {r.source === "offline_owner" ? "Your offline" : "Offline"}
+                          </Badge>
+                        </div>
+                      )}
+                    </td>
                     <td className="px-4 py-3">{r.customer_first_name}</td>
                     <td className="px-4 py-3 text-muted-foreground">{formatDate(r.start_date)} → {formatDate(r.end_date)}</td>
                     <td className="px-4 py-3">{r.rental_days}</td>
                     <td className="px-4 py-3 tabular-nums">{formatIDR(r.gross_revenue)}</td>
                     <td className="px-4 py-3 font-semibold tabular-nums">{formatIDR(r.est_owner_amount)}</td>
                     <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
+                    <td className="px-4 py-3">
+                      {r.source === "offline_owner" ? <OwnerOfflineActions bookingId={r.id} status={r.status} /> : <span className="text-xs text-muted-foreground">—</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>

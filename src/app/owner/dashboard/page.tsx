@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Bike, CheckCircle2, CircleDollarSign, KeyRound, MessageSquareWarning, TrendingUp, Wrench, CalendarClock } from "lucide-react";
+import { OfflineBookingDialog } from "@/components/booking/offline-booking-dialog";
 import { Card, EmptyState, PageHeader, StatCard } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 import { createClient } from "@/lib/supabase/server";
@@ -14,7 +15,7 @@ export default async function OwnerDashboardPage() {
   const supabase = await createClient();
 
   const [{ data: bikes }, { data: rentals }, { data: services }, { data: complaints }, { data: payouts }] = await Promise.all([
-    supabase.from("motorcycles").select("id, brand, model, plate_number, status, mileage").eq("owner_id", profile.id),
+    supabase.from("motorcycles").select("id, brand, model, plate_number, status, mileage, is_active, daily_price, weekly_price, monthly_price, deposit_amount").eq("owner_id", profile.id),
     supabase.from("owner_rentals").select("*").order("start_date", { ascending: false }),
     supabase.from("service_records").select("id, motorcycle_id, service_date, next_service_date, next_service_mileage").order("service_date", { ascending: false }),
     supabase.from("complaints").select("id, status").in("status", ["open", "in_progress"]),
@@ -43,11 +44,21 @@ export default async function OwnerDashboardPage() {
   const estEarnings = (rentals ?? []).reduce((acc, r) => acc + Number(r.est_owner_amount), 0);
   const pendingPayouts = (payouts ?? []).filter((p) => p.payout_status === "pending").reduce((s, p) => s + Number(p.owner_amount), 0);
 
+  const activeBikes = fleet.filter((b) => b.is_active).map((b) => ({
+    id: b.id,
+    label: `${b.brand} ${b.model} · ${b.plate_number}`,
+    daily_price: Number(b.daily_price),
+    weekly_price: b.weekly_price ? Number(b.weekly_price) : null,
+    monthly_price: b.monthly_price ? Number(b.monthly_price) : null,
+    deposit_amount: Number(b.deposit_amount),
+  }));
+
   return (
     <>
       <PageHeader
         title="Fleet overview"
         description="Real-time transparency into your motorcycles managed by DRAIIVE.ID."
+        actions={<OfflineBookingDialog mode="owner" bikes={activeBikes} />}
       />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

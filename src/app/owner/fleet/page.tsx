@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Bike, CalendarClock, Wrench } from "lucide-react";
 import { BikeImage } from "@/components/brand/bike-image";
+import { OfflineBookingDialog } from "@/components/booking/offline-booking-dialog";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
@@ -17,7 +18,7 @@ export default async function OwnerFleetPage() {
   const [{ data: bikes }, { data: services }] = await Promise.all([
     supabase
       .from("motorcycles")
-      .select("id, brand, model, year, plate_number, status, mileage, engine_capacity, motorcycle_images(storage_path, is_primary, sort_order)")
+      .select("id, brand, model, year, plate_number, status, is_active, daily_price, weekly_price, monthly_price, deposit_amount, mileage, engine_capacity, motorcycle_images(storage_path, is_primary, sort_order)")
       .eq("owner_id", profile.id)
       .order("created_at", { ascending: false }),
     supabase
@@ -31,11 +32,21 @@ export default async function OwnerFleetPage() {
     if (!latestService.has(s.motorcycle_id)) latestService.set(s.motorcycle_id, s);
   }
 
+  const activeBikes = (bikes ?? []).filter((b) => b.is_active).map((b) => ({
+    id: b.id,
+    label: `${b.brand} ${b.model} · ${b.plate_number}`,
+    daily_price: Number(b.daily_price),
+    weekly_price: b.weekly_price ? Number(b.weekly_price) : null,
+    monthly_price: b.monthly_price ? Number(b.monthly_price) : null,
+    deposit_amount: Number(b.deposit_amount),
+  }));
+
   return (
     <>
       <PageHeader
         title="My fleet"
-        description="Read-only view of your motorcycles managed by Draiive. Contact our team for updates or registration."
+        description="Monitor your motorcycles managed by Draiive and block dates for offline rentals."
+        actions={<OfflineBookingDialog mode="owner" bikes={activeBikes} />}
       />
 
       {!bikes?.length ? (

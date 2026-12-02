@@ -230,5 +230,37 @@ await as(admin, `select public.review_booking_extension('${extId}', true, 'Enjoy
 const extBk = (await sudo<Row>(`select rental_days, end_date from public.bookings where id=$1`, [bikeCoBooking]))[0];
 ok(Number(extBk.rental_days) === 5, "approved extension updates booking rental_days & pricing atomically");
 
+console.log("\nOffline bookings (Admin & Owner)");
+ok(await fails(cust1, `select public.create_offline_booking('${bikeCo}', current_date+60, current_date+63, 'Walkin', '+628111')`), "customer cannot create offline bookings");
+ok(await fails(ownerB, `select public.create_offline_booking('${bikeA}', current_date+60, current_date+63, 'Hijack')`), "owner B cannot create offline booking on owner A's bike");
+ok(await fails(ownerA, `select public.create_offline_booking('${bikeCo}', current_date+60, current_date+63, 'Hijack')`), "owner A cannot create offline booking on company bike");
+
+// Admin records an offline walk-in booking paid in cash
+const offAdmin = (await as<{ id: string }>(admin, `select public.create_offline_booking('${bikeCo}', current_date+60, current_date+63, 'Walk-in Rider', '+62812345', null, 'Canggu', 'Canggu', 400000, 500000, true, 'cash', 'CASH-01', false, 'WhatsApp deal') as id`))[0].id;
+const offAdminRow = (await sudo<Row>(`select status, payment_status, source, total_price, offline_customer_name from public.bookings where id=$1`, [offAdmin]))[0];
+ok(offAdminRow.status === "confirmed" && offAdminRow.payment_status === "paid" && offAdminRow.source === "offline_admin" && Number(offAdminRow.total_price) === 900000, "admin offline booking is CONFIRMED + PAID with custom total");
+ok((await sudo(`select id from public.payments where booking_id=$1 and status='paid' and provider='offline'`, [offAdmin])).length === 1, "admin paid-offline booking records verified payment in company ledger");
+ok(await fails(cust1, `select public.create_booking_request('${bikeCo}', current_date+61, current_date+64, 'a', 'a')`), "online customer cannot double-book dates blocked by admin offline booking");
+
+// Owner A records an offline booking on their own bike
+const payCountBefore = (await sudo(`select id from public.payments`)).length;
+const payoutCountBefore = (await sudo(`select id from public.owner_payouts where owner_id=$1`, [ownerA])).length;
+const offOwner = (await as<{ id: string }>(ownerA, `select public.create_offline_booking('${bikeA}', current_date+70, current_date+74, 'Direct Friend', '+628999', null, 'Ubud', 'Ubud', 600000, 0, true, 'cash', null, false, 'Booked directly') as id`))[0].id;
+const offOwnerRow = (await sudo<Row>(`select status, payment_status, source from public.bookings where id=$1`, [offOwner]))[0];
+ok(offOwnerRow.status === "confirmed" && offOwnerRow.source === "offline_owner", "owner can record offline booking on their own motorcycle");
+ok((await sudo(`select id from public.payments`)).length === payCountBefore, "owner offline booking does not pollute Draiive company payments ledger");
+ok(await fails(cust1, `select public.create_booking_request('${bikeA}', current_date+71, current_date+73, 'a', 'a')`), "online customer cannot double-book dates blocked by owner offline booking");
+ok(await fails(admin, `select public.create_offline_booking('${bikeA}', current_date+72, current_date+75, 'Double')`), "admin also cannot double-book dates blocked by owner offline booking");
+ok((await as(ownerA, `select * from public.owner_rentals where id='${offOwner}'`)).length === 1, "owner sees their offline booking in owner_rentals");
+await as(ownerA, `select public.owner_update_offline_booking('${offOwner}', 'active')`);
+await as(ownerA, `select public.owner_update_offline_booking('${offOwner}', 'completed')`);
+ok((await sudo(`select id from public.owner_payouts where owner_id=$1`, [ownerA])).length === payoutCountBefore, "completed owner offline booking does not create a Draiive payout debt");
+ok(await fails(ownerA, `select public.owner_update_offline_booking('${b1}', 'cancelled')`), "owner cannot cancel/update a Draiive-brokered booking via owner RPC");
+
+// Owner cancels an upcoming offline booking -> dates become free again
+const offOwner2 = (await as<{ id: string }>(ownerA, `select public.create_offline_booking('${bikeA}', current_date+80, current_date+83, 'Temp Hold') as id`))[0].id;
+await as(ownerA, `select public.owner_update_offline_booking('${offOwner2}', 'cancelled', 'Friend cancelled')`);
+ok((await as<{ ok: boolean }>(null, `select public.is_motorcycle_available('${bikeA}', current_date+80, current_date+83) as ok`))[0].ok === true, "cancelling owner offline booking immediately frees the dates");
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

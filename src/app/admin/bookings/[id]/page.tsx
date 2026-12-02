@@ -5,7 +5,7 @@ import { ArrowLeft, ExternalLink, FileText } from "lucide-react";
 import { AdminNotesForm, BookingActions } from "@/components/booking/booking-actions";
 import { ExtensionReviewButtons } from "@/components/booking/extension-review";
 import { PaymentReviewButtons } from "@/components/operations/payment-controls";
-import { StatusBadge } from "@/components/ui/badge";
+import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth";
@@ -36,7 +36,15 @@ export default async function AdminBookingDetail({ params }: { params: Promise<{
     <>
       <Link href="/admin/bookings" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Bookings</Link>
       <PageHeader title={bk.booking_reference} description={`${bk.motorcycles?.brand} ${bk.motorcycles?.model} · ${bk.motorcycles?.plate_number}`}
-        actions={<><StatusBadge status={bk.status} /><StatusBadge status={bk.payment_status} /></>} />
+        actions={<>
+          {bk.source && bk.source !== "online" && (
+            <Badge tone={bk.source === "offline_owner" ? "violet" : "brand"}>
+              {bk.source === "offline_owner" ? "Owner offline" : "Offline booking"}
+            </Badge>
+          )}
+          <StatusBadge status={bk.status} />
+          <StatusBadge status={bk.payment_status} />
+        </>} />
 
       <Card className="mb-6 p-4 sm:p-5"><BookingActions bookingId={bk.id} status={bk.status} canPay={profile.role === "admin"} /></Card>
       {bk.expires_at && ["pending", "approved"].includes(bk.status) && (
@@ -84,9 +92,9 @@ export default async function AdminBookingDetail({ params }: { params: Promise<{
         <div className="space-y-6">
           <Card className="p-5">
             <h2 className="mb-3 font-semibold">Customer</h2>
-            <p className="text-sm font-medium">{bk.profiles?.full_name}</p>
-            <p className="text-sm text-muted-foreground">{bk.profiles?.email}</p>
-            <p className="text-sm text-muted-foreground">{bk.profiles?.phone ?? "No phone"}</p>
+            <p className="text-sm font-medium">{bk.profiles?.full_name || bk.offline_customer_name || "Walk-in renter"}</p>
+            <p className="text-sm text-muted-foreground">{bk.profiles?.email ?? "Offline / no registered account"}</p>
+            <p className="text-sm text-muted-foreground">{bk.profiles?.phone ?? bk.offline_customer_phone ?? "No phone"}</p>
             {docs && docs.length > 0 && (
               <div className="mt-4 border-t border-border pt-3">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Uploaded documents</p>
